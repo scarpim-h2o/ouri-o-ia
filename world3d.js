@@ -51,9 +51,12 @@ export class World3D {
 
         this.camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
 
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer = new THREE.WebGLRenderer({ antialias: window.devicePixelRatio < 2.5, powerPreference: 'high-performance' });
         this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        const isMobile = Math.min(window.innerWidth, window.innerHeight) < 700 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        this.isMobile = isMobile;
+        this.maxPixelRatio = isMobile ? 1.5 : 2;
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxPixelRatio));
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         this.container.appendChild(this.renderer.domElement);
@@ -64,15 +67,23 @@ export class World3D {
         this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
         this.sunLight.position.set(10, 16, 8);
         this.sunLight.castShadow = true;
-        this.sunLight.shadow.mapSize.width = 1024;
-        this.sunLight.shadow.mapSize.height = 1024;
+        const shadowRes = isMobile ? 512 : 1024;
+        this.sunLight.shadow.mapSize.width = shadowRes;
+        this.sunLight.shadow.mapSize.height = shadowRes;
         this.scene.add(this.sunLight);
 
-        window.addEventListener('resize', () => {
-            this.camera.aspect = window.innerWidth / window.innerHeight;
+        const onResize = () => {
+            const w = window.innerWidth, h = window.innerHeight;
+            this.camera.aspect = w / h;
+            // Telas estreitas (retrato): campo de visão maior para enquadrar o cenário
+            this.camera.fov = w / h < 0.8 ? 62 : 48;
             this.camera.updateProjectionMatrix();
-            this.renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxPixelRatio));
+            this.renderer.setSize(w, h);
+        };
+        window.addEventListener('resize', onResize);
+        window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
+        onResize();
     }
 
     buildForest() {
@@ -614,19 +625,42 @@ export class World3D {
 
     setupCameraControls() {
         const dom = this.renderer.domElement;
+        dom.style.touchAction = 'none';
+        const pointers = new Map();
+        let pinchDist = 0;
         dom.addEventListener('pointerdown', (e) => {
+            pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            try { dom.setPointerCapture(e.pointerId); } catch (_) {}
+            if (pointers.size === 2) {
+                const [a, b] = [...pointers.values()];
+                pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+            }
             this.isDragging = true;
-            this.prevPointer = { x: e.clientX, y: e.clientY };
         });
-        window.addEventListener('pointermove', (e) => {
-            if (!this.isDragging) return;
-            const dx = e.clientX - this.prevPointer.x;
-            const dy = e.clientY - this.prevPointer.y;
-            this.camAngle -= dx * 0.008;
-            this.camHeight = Math.max(1.5, Math.min(9.5, this.camHeight + dy * 0.03));
-            this.prevPointer = { x: e.clientX, y: e.clientY };
+        dom.addEventListener('pointermove', (e) => {
+            const prev = pointers.get(e.pointerId);
+            if (!prev) return;
+            const cur = { x: e.clientX, y: e.clientY };
+            if (pointers.size >= 2) {
+                pointers.set(e.pointerId, cur);
+                const [a, b] = [...pointers.values()];
+                const d = Math.hypot(a.x - b.x, a.y - b.y);
+                if (pinchDist) this.camDistance = Math.max(4.5, Math.min(15, this.camDistance - (d - pinchDist) * 0.03));
+                pinchDist = d;
+                return;
+            }
+            const k = this.isMobile ? 1.2 : 1;
+            this.camAngle -= (cur.x - prev.x) * 0.008 * k;
+            this.camHeight = Math.max(1.5, Math.min(9.5, this.camHeight + (cur.y - prev.y) * 0.03 * k));
+            pointers.set(e.pointerId, cur);
         });
-        window.addEventListener('pointerup', () => { this.isDragging = false; });
+        const end = (e) => {
+            pointers.delete(e.pointerId);
+            pinchDist = 0;
+            if (pointers.size === 0) this.isDragging = false;
+        };
+        dom.addEventListener('pointerup', end);
+        dom.addEventListener('pointercancel', end);
         dom.addEventListener('wheel', (e) => {
             this.camDistance = Math.max(4.5, Math.min(15, this.camDistance + e.deltaY * 0.005));
         }, { passive: true });

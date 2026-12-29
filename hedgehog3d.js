@@ -122,6 +122,40 @@ export class Hedgehog3D {
         this.group.add(this.leftLeg);
         this.group.add(this.rightLeg);
 
+        // Espinhos densos (InstancedMesh = 1 draw call) cobrindo costas e laterais
+        const spikeGeo = new THREE.ConeGeometry(0.07, 0.34, 5);
+        spikeGeo.translate(0, 0.17, 0);
+        const rows = 7, perRow = 12;
+        const spikes = new THREE.InstancedMesh(spikeGeo, darkBlueQuill, rows * perRow);
+        const dummy = new THREE.Object3D();
+        let si = 0;
+        for (let r = 0; r < rows; r++) {
+            const y = 0.58 + r * 0.095;
+            const rad = (0.27 - Math.abs(r - 3) * 0.012);
+            for (let k = 0; k < perRow; k++) {
+                const a = Math.PI * 0.55 + (k / (perRow - 1)) * Math.PI * 1.9 + (r % 2) * 0.12;
+                const ang = a + Math.PI / 2;
+                dummy.position.set(Math.sin(ang) * rad, y, Math.cos(ang) * rad);
+                dummy.rotation.set(0, 0, 0);
+                dummy.lookAt(dummy.position.x * 3, y + 0.5, dummy.position.z * 3);
+                dummy.rotateX(Math.PI / 2);
+                dummy.scale.setScalar(0.85 + ((r * 7 + k * 3) % 5) * 0.07);
+                dummy.updateMatrix();
+                spikes.setMatrixAt(si++, dummy.matrix);
+            }
+        }
+        spikes.castShadow = true;
+        this.group.add(spikes);
+
+        // Bochechas rosadas
+        const cheekMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.8 });
+        [-1, 1].forEach(sx => {
+            const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), cheekMat);
+            cheek.position.set(sx * 0.24, -0.08, 0.27);
+            cheek.scale.set(1, 0.7, 0.5);
+            this.headGroup.add(cheek);
+        });
+
         this.scene.add(this.group);
     }
 
