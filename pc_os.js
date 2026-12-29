@@ -223,6 +223,7 @@ export class OuricoOS {
         document.getElementById('paint-clear-btn').addEventListener('click', resetBg);
         document.getElementById('paint-save-mural-btn').addEventListener('click', () => {
             this.memory.addArtwork('Esboço Manual', canvas.toDataURL('image/png'), true);
+            if (typeof this.onArtSaved === 'function') this.onArtSaved();
             this.switchApp('mural');
         });
     }
@@ -244,7 +245,8 @@ export class OuricoOS {
                 time: timeStr,
                 query: fullUrl,
                 title: `Site: ${fullUrl.replace(/^https?:\/\//, '')}`,
-                summary: text.replace(/[#*`>\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 340)
+                summary: text.replace(/[#*`>\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 340),
+                sourceUrl: fullUrl
             };
             this.memory.state.searchHistory.push(entry);
             this.memory.save();
@@ -267,8 +269,9 @@ export class OuricoOS {
             const sumRes = await fetch(`https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
             const sumData = await sumRes.json();
             const summary = sumData.extract || firstHit.snippet.replace(/<[^>]*>?/gm, '');
+            const sourceUrl = sumData?.content_urls?.desktop?.page || `https://pt.wikipedia.org/wiki/${encodeURIComponent(title)}`;
 
-            const entry = { time: timeStr, query, title, summary };
+            const entry = { time: timeStr, query, title, summary, sourceUrl };
             this.memory.state.searchHistory.push(entry);
             if (this.memory.state.searchHistory.length > 25) this.memory.state.searchHistory.shift();
             this.memory.save();
@@ -368,6 +371,13 @@ export class OuricoOS {
         else if (cmd.startsWith('search ')) {
             const res = await this.performWebAction(rawCmd.slice(7));
             if (res) this.logTerminal(`-> ${res.summary.slice(0, 140)}...`);
+            else this.logTerminal('Nenhum resultado encontrado.');
+        } else if (cmd === 'mural') {
+            this.logTerminal('Abrindo Mural de Esboços...');
+            this.switchApp('mural');
+        } else if (cmd === 'paint') {
+            this.logTerminal('Abrindo Esboçar (Paint)...');
+            this.switchApp('paint');
         } else if (cmd === 'clear') {
             this.terminalLogs = [];
             this.renderTerminal();

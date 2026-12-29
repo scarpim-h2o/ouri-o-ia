@@ -1,0 +1,13 @@
+{
+  "name": "ourico-ia",
+  "version": "3.0.0",
+  "description": "Floresta Virtual — Ouriço Pesquisador com IA em ambiente 3D interativo (Three.js + Backend Proxy seguro)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
