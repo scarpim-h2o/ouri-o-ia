@@ -302,6 +302,7 @@ export class World3D {
             const art = recentArts[idx];
             if (!art) return;
 
+            let blobUrl = null;
             const img = new Image();
             img.onload = () => {
                 const canvas = document.createElement('canvas');
@@ -312,16 +313,22 @@ export class World3D {
                 ctx.fillRect(0, 0, 256, 192);
                 ctx.drawImage(img, 0, 0, 256, 192);
 
+                if (slotMesh.material.map) slotMesh.material.map.dispose();
                 const tex = new THREE.CanvasTexture(canvas);
                 slotMesh.material.map = tex;
                 slotMesh.material.needsUpdate = true;
+                if (blobUrl) URL.revokeObjectURL(blobUrl);
+            };
+            img.onerror = () => {
+                if (blobUrl) URL.revokeObjectURL(blobUrl);
             };
 
             if (art.imgUrl) {
                 img.src = art.imgUrl;
             } else if (art.svg) {
                 const blob = new Blob([art.svg], { type: 'image/svg+xml;charset=utf-8' });
-                img.src = URL.createObjectURL(blob);
+                blobUrl = URL.createObjectURL(blob);
+                img.src = blobUrl;
             }
         });
     }
