@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Floresta Virtual - Ouriço Pesquisador IA</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -16,6 +16,23 @@
             background-color: #090d16;
             touch-action: none;
             user-select: none;
+        }
+        header, footer {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+            padding-left: max(0.75rem, env(safe-area-inset-left));
+            padding-right: max(0.75rem, env(safe-area-inset-right));
+        }
+        footer { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+        footer button, header button { min-height: 40px; }
+        #chat-input { font-size: 16px; } /* evita zoom automático no iOS */
+        #chat-input, #chat-body { user-select: text; }
+        .fixed.inset-0 > div { max-height: 90vh; max-height: 90dvh; }
+        @media (max-width: 480px) {
+            #level-badge, #provider-badge { display: none; }
+            #chat-messages { height: 6.5rem; }
+        }
+        @media (max-height: 480px) and (orientation: landscape) {
+            #chat-messages { height: 4rem; }
         }
         #canvas-container {
             position: fixed;
@@ -331,7 +348,7 @@
 
         const clock = new THREE.Clock();
         let speechTimeout = null;
-        let isChatMinimized = false;
+        let isChatMinimized = window.innerWidth < 640;
         let aiCycleTimer = null;
 
         function escapeHtml(str) {
@@ -706,7 +723,9 @@
                 if (hit) renderIdeasModal(hit.id);
             });
 
-            // Chat
+            // Chat (começa recolhido em telas pequenas)
+            document.getElementById('chat-body').classList.toggle('hidden', isChatMinimized);
+            document.getElementById('toggle-chat-btn').textContent = isChatMinimized ? 'Abrir Chat' : 'Minimizar';
             document.getElementById('chat-header').addEventListener('click', () => {
                 isChatMinimized = !isChatMinimized;
                 document.getElementById('chat-body').classList.toggle('hidden', isChatMinimized);
@@ -793,6 +812,7 @@
 
         function animate() {
             requestAnimationFrame(animate);
+            if (document.hidden) { clock.getDelta(); return; }
             const dt = Math.min(clock.getDelta(), 0.1);
             const elapsed = clock.getElapsedTime();
 
